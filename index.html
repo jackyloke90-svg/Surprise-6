@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeadCapture Pro - Hotel BD Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #0d9488; --primary-dark: #0f766e; }
+        body { font-family: 'Inter', system-ui, sans-serif; background: #f8fafc; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .kanban-col { min-height: 300px; }
+        .lead-card { cursor: grab; transition: all 0.2s; }
+        .lead-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .lead-card.dragging { opacity: 0.5; cursor: grabbing; }
+        .stage-prospect { border-left: 4px solid #64748b; }
+        .stage-negotiate { border-left: 4px solid #f59e0b; }
+        .stage-due-diligence { border-left: 4px solid #8b5cf6; }
+        .stage-signed { border-left: 4px solid #10b981; }
+        .tab-active { border-bottom: 2px solid var(--primary); color: var(--primary); }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-teal-600 flex items-center justify-center">
+                    <i class="fa-solid fa-hotel text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-900">LeadCapture Pro</h1>
+                    <p class="text-xs text-gray-500">Hotel Acquisition Tracker</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="text-right">
+                    <p class="text-sm font-medium text-gray-700" id="totalLeads">0 Leads</p>
+                    <p class="text-xs text-gray-500" id="pipelineValue">RM 0 Pipeline</p>
+                </div>
+                <button onclick="openModal()" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2">
+                    <i class="fa-solid fa-plus"></i> Add Lead
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Tabs -->
+    <div class="bg-white border-b border-gray-200">
+        <div class="max-w-7xl mx-auto px-4">
+            <nav class="flex gap-6">
+                <button onclick="switchTab('pipeline')" id="tab-pipeline" class="py-3 px-1 text-sm font-medium text-gray-500 hover:text-teal-600 tab-active">
+                    <i class="fa-solid fa-columns mr-2"></i>Pipeline
+                </button>
+                <button onclick="switchTab('motac')" id="tab-motac" class="py-3 px-1 text-sm font-medium text-gray-500 hover:text-teal-600">
+                    <i class="fa-solid fa-users mr-2"></i>MOTAC Contacts
+                </button>
+                <button onclick="switchTab('activity')" id="tab-activity" class="py-3 px-1 text-sm font-medium text-gray-500 hover:text-teal-600">
+                    <i class="fa-solid fa-clock-rotate-left mr-2"></i>Activity Log
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 py-6">
+        <!-- Pipeline View -->
+        <div id="view-pipeline">
+            <div class="grid grid-cols-4 gap-4">
+                <div class="kanban-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-semibold text-gray-700"><i class="fa-regular fa-eye mr-2"></i>Prospecting</h3>
+                        <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded" id="count-prospect">0</span>
+                    </div>
+                    <div class="space-y-3" id="prospect-col" ondrop="drop(event, 'prospect')" ondragover="allowDrop(event)"></div>
+                </div>
+                <div class="kanban-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-semibold text-gray-700"><i class="fa-solid fa-handshake mr-2"></i>Negotiating</h3>
+                        <span class="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded" id="count-negotiate">0</span>
+                    </div>
+                    <div class="space-y-3" id="negotiate-col" ondrop="drop(event, 'negotiate')" ondragover="allowDrop(event)"></div>
+                </div>
+                <div class="kanban-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-semibold text-gray-700"><i class="fa-solid fa-magnifying-glass mr-2"></i>Due Diligence</h3>
+                        <span class="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded" id="count-due-diligence">0</span>
+                    </div>
+                    <div class="space-y-3" id="due-diligence-col" ondrop="drop(event, 'due-diligence')" ondragover="allowDrop(event)"></div>
+                </div>
+                <div class="kanban-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="font-semibold text-gray-700"><i class="fa-solid fa-check-circle mr-2"></i>Signed</h3>
+                        <span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded" id="count-signed">0</span>
+                    </div>
+                    <div class="space-y-3" id="signed-col" ondrop="drop(event, 'signed')" ondragover="allowDrop(event)"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MOTAC Contacts View -->
+        <div id="view-motac" class="hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Ministry of Tourism Contacts</h2>
+                <button onclick="openMotacModal()" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm">
+                    <i class="fa-solid fa-plus mr-2"></i>Add Contact
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="motac-grid"></div>
+        </div>
+
+        <!-- Activity Log View -->
+        <div id="view-activity" class="hidden">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-gray-800">Activity Log</h2>
+                <button onclick="openActivityModal()" class="bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm">
+                    <i class="fa-solid fa-plus mr-2"></i>Log Activity
+                </button>
+            </div>
+            <div class="card p-4">
+                <div class="space-y-3" id="activity-list"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Lead Modal -->
+    <div id="leadModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="font-semibold text-lg" id="leadModalTitle">Add New Lead</h3>
+                <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="leadForm" class="p-4 space-y-4">
+                <input type="hidden" id="leadId">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Property Name *</label>
+                    <input type="text" id="propertyName" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Location</label>
+                        <input type="text" id="location" placeholder="e.g., Kuala Lumpur" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Rooms</label>
+                        <input type="number" id="rooms" placeholder="150" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Est. Value (RM)</label>
+                        <input type="number" id="estValue" placeholder="5000000" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Stage</label>
+                        <select id="stage" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                            <option value="prospect">Prospecting</option>
+                            <option value="negotiate">Negotiating</option>
+                            <option value="due-diligence">Due Diligence</option>
+                            <option value="signed">Signed</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Owner/Contact Name</label>
+                    <input type="text" id="contactName" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                    <input type="tel" id="contactPhone" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                    <textarea id="notes" rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></textarea>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-medium">Save Lead</button>
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MOTAC Contact Modal -->
+    <div id="motacModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="font-semibold text-lg" id="motacModalTitle">Add MOTAC Contact</h3>
+                <button onclick="closeMotacModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="motacForm" class="p-4 space-y-4">
+                <input type="hidden" id="motacId">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+                    <input type="text" id="motacName" required class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Position/Title</label>
+                    <input type="text" id="motacPosition" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Division</label>
+                    <input type="text" id="motacDivision" placeholder="e.g., Licensing, STRA, Hotel Grading" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                        <input type="tel" id="motacPhone" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="motacEmail" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+                    <textarea id="motacNotes" rows="2" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></textarea>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-medium">Save Contact</button>
+                    <button type="button" onclick="closeMotacModal()" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Activity Modal -->
+    <div id="activityModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4">
+            <div class="p-4 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="font-semibold text-lg">Log Activity</h3>
+                <button onclick="closeActivityModal()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form id="activityForm" class="p-4 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                    <select id="activityType" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                        <option value="call">📞 Call</option>
+                        <option value="meeting">🤝 Meeting</option>
+                        <option value="email">📧 Email</option>
+                        <option value="note">📝 Note</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Related Lead</label>
+                    <select id="activityLead" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500">
+                        <option value="">-- General / No Specific Lead --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                    <textarea id="activityDesc" required rows="3" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500"></textarea>
+                </div>
+                <div class="flex gap-3 pt-2">
+                    <button type="submit" class="flex-1 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-medium">Log Activity</button>
+                    <button type="button" onclick="closeActivityModal()" class="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Data Store
+        let leads = JSON.parse(localStorage.getItem('leads')) || [];
+        let motacContacts = JSON.parse(localStorage.getItem('motacContacts')) || [];
+        let activities = JSON.parse(localStorage.getItem('activities')) || [];
+
+        // Save functions
+        function saveData() {
+            localStorage.setItem('leads', JSON.stringify(leads));
+            localStorage.setItem('motacContacts', JSON.stringify(motacContacts));
+            localStorage.setItem('activities', JSON.log(activities));
+            localStorage.setItem('activities', JSON.stringify(activities));
+            renderAll();
+        }
+
+        // Tab switching
+        function switchTab(tab) {
+            ['pipeline', 'motac', 'activity'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('tab-active');
+            });
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).classList.add('tab-active');
+        }
+
+        // Render Pipeline
+        function renderPipeline() {
+            const stages = ['prospect', 'negotiate', 'due-diligence', 'signed'];
+            const stageNames = { 'prospect': 'prospect-col', 'negotiate': 'negotiate-col', 'due-diligence': 'due-diligence-col', 'signed': 'signed-col' };
+            
+            stages.forEach(stage => {
+                document.getElementById(stageNames[stage]).innerHTML = '';
+                document.getElementById(`count-${stage}`).textContent = leads.filter(l => l.stage === stage).length;
+            });
+
+            let totalValue = 0;
+            leads.forEach(lead => {
+                totalValue += lead.estValue || 0;
+                const card = document.createElement('div');
+                card.className = `card lead-card p-3 stage-${lead.stage}`;
+                card.draggable = true;
+                card.ondragstart = (e) => drag(e, lead.id);
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-2">
+                        <h4 class="font-medium text-gray-900 text-sm">${lead.propertyName}</h4>
+                        <div class="flex gap-1">
+                            <button onclick="editLead(${lead.id})" class="text-gray-400 hover:text-teal-600"><i class="fa-solid fa-pen text-xs"></i></button>
+                            <button onclick="deleteLead(${lead.id})" class="text-gray-400 hover:text-red-600"><i class="fa-solid fa-trash text-xs"></i></button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-2">${lead.location || 'No location'} • ${lead.rooms || 0} rooms</p>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-teal-600">${formatCurrency(lead.estValue)}</span>
+                        ${lead.contactName ? `<span class(lead.est="text-xs text-gray-400"><i class="fa-solid fa-user mr-1"></i>${lead.contactName}</span>` : ''}
+                    </div>
+                `;
+                document.getElementById(stageNames[lead.stage]).appendChild(card);
+            });
+
+            document.getElementById('totalLeads').textContent = `${leads.length} Leads`;
+            document.getElementById('pipelineValue').textContent = `RM ${formatNumber(totalValue)} Pipeline`;
+        }
+
+        // Render MOTAC Contacts
+        function renderMotac() {
+            const grid = document.getElementById('motac-grid');
+            grid.innerHTML = motacContacts.length ? '' : '<p class="text-gray-500 col-span-3 text-center py-8">No contacts yet. Add your first MOTAC contact!</p>';
+            
+            motacContacts.forEach(contact => {
+                const card = document.createElement('div');
+                card.className = 'card p-4';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between mb-2">
+                        <div>
+                            <h4 class="font-semibold text-gray-900">${contact.name}</h4>
+                            <p class="text-sm text-gray-500">${contact.position || 'No title'}</p>
+                        </div>
+                        <div class="flex gap-1">
+                            <button onclick="editMotac(${contact.id})" class="text-gray-400 hover:text-teal-600 p-1"><i class="fa-solid fa-pen text-xs"></i></button>
+                            <button onclick="deleteMotac(${contact.id})" class="text-gray-400 hover:text-red-600 p-1"><i class="fa-solid fa-trash text-xs"></i></button>
+                        </div>
+                    </div>
+                    <p class="text-xs bg-teal-50 text-teal-700 px-2 py-1 rounded inline-block mb-2">${contact.division || 'General'}</p>
+                    <div class="text-sm text-gray-600 space-y-1">
+                        ${contact.phone ? `<p><i class="fa-solid fa-phone w-4"></i> ${contact.phone}</p>` : ''}
+                        ${contact.email ? `<p><i class="fa-solid fa-envelope w-4"></i> ${contact.email}</p>` : ''}
+                    </div>
+                    ${contact.notes ? `<p class="text-xs text-gray-500 mt-2 border-t pt-2">${contact.notes}</p>` : ''}
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Render Activity Log
+        function renderActivity() {
+            const list = document.getElementById('activity-list');
+            const sorted = [...activities].sort((a, b) => new Date(b.date) - new Date(a.date));
+            list.innerHTML = sorted.length ? '' : '<p class="text-gray-500 text-center py-4">No activities logged yet.</p>';
+            
+            const typeIcons = { 'call': '📞', 'meeting': '🤝', 'email': '📧', 'note': '📝' };
+            const typeLabels = { 'call': 'Call', 'meeting': 'Meeting', 'email': 'Email', 'note': 'Note' };
+            
+            sorted.forEach(act => {
+                const lead = leads.find(l => l.id === parseInt(act.leadId));
+                const item = document.createElement('div');
+                item.className = 'flex items-start gap-3 p-3 border-b border-gray-100 last:border-0';
+                item.innerHTML = `
+                    <span class="text-xl">${typeIcons[act.type]}</span>
+                    <div class="flex-1">
+                        <p class="text-sm text-gray-900">${act.desc}</p>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-xs text-gray-500">${typeLabels[act.type]}</span>
+                            ${lead ? `<span class="text-xs text-teal-600">• ${lead.propertyName}</span>` : ''}
+                            <span class="text-xs text-gray-400">• ${new Date(act.date).toLocaleDateString()}</span>
+                        </div>
+                    </div>
+                    <button onclick="deleteActivity(${act.id})" class="text-gray-400 hover:text-red-600"><i class="fa-solid fa-xmark text-xs"></i></button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function renderAll() {
+            renderPipeline();
+            renderMotac();
+            renderActivity();
+            updateLeadDropdown();
+        }
+
+        function updateLeadDropdown() {
+            const select = document.getElementById('activityLead');
+            select.innerHTML = '<option value="">-- General / No Specific Lead --</option>';
+            leads.forEach(lead => {
+                select.innerHTML += `<option value="${lead.id}">${lead.propertyName}</option>`;
+            });
+        }
+
+        // Lead CRUD
+        function openModal(lead = null) {
+            document.getElementById('leadModal').classList.remove('hidden');
+            document.getElementById('leadModal').classList.add('flex');
+            document.getElementById('leadModalTitle').textContent = lead ? 'Edit Lead' : 'Add New Lead';
+            if (lead) {
+                document.getElementById('leadId').value = lead.id;
+                document.getElementById('propertyName').value = lead.propertyName;
+                document.getElementById('location').value = lead.location || '';
+                document.getElementById('rooms').value = lead.rooms || '';
+                document.getElementById('estValue').value = lead.estValue || '';
+                document.getElementById('stage').value = lead.stage;
+                document.getElementById('contactName').value = lead.contactName || '';
+                document.getElementById('contactPhone').value = lead.contactPhone || '';
+                document.getElementById('notes').value = lead.notes || '';
+            } else {
+                document.getElementById('leadForm').reset();
+                document.getElementById('leadId').value = '';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('leadModal').classList.add('hidden');
+            document.getElementById('leadModal').classList.remove('flex');
+        }
+
+        document.getElementById('leadForm').onsubmit = function(e) {
+            e.preventDefault();
+            const id = document.getElementById('leadId').value;
+            const lead = {
+                id: id ? parseInt(id) : Date.now(),
+                propertyName: document.getElementById('propertyName').value,
+                location: document.getElementById('location').value,
+                rooms: parseInt(document.getElementById('rooms').value) || 0,
+                estValue: parseFloat(document.getElementById('estValue').value) || 0,
+                stage: document.getElementById('stage').value,
+                contactName: document.getElementById('contactName').value,
+                contactPhone: document.getElementById('contactPhone').value,
+                notes: document.getElementById('notes').value,
+                updatedAt: new Date().toISOString()
+            };
+            if (id) {
+                const idx = leads.findIndex(l => l.id === parseInt(id));
+                leads[idx] = lead;
+            } else {
+                leads.push(lead);
+            }
+            logActivity('note', lead.id, `Lead "${lead.propertyName}" ${id ? 'updated' : 'created'}`);
+            saveData();
+            closeModal();
+        };
+
+        function editLead(id) {
+            const lead = leads.find(l => l.id === id);
+            openModal(lead);
+        }
+
+        function deleteLead(id) {
+            if (confirm('Delete this lead?')) {
+                const lead = leads.find(l => l.id === id);
+                leads = leads.filter(l => l.id !== id);
+                logActivity('note', null, `Lead "${lead?.propertyName}" deleted`);
+                saveData();
+            }
+        }
+
+        // MOTAC CRUD
+        function openMotacModal(contact = null) {
+            document.getElementById('motacModal').classList.remove('hidden');
+            document.getElementById('motacModal').classList.add('flex');
+            document.getElementById('motacModalTitle').textContent = contact ? 'Edit Contact' : 'Add MOTAC Contact';
+            if (contact) {
+                document.getElementById('motacId').value = contact.id;
+                document.getElementById('motacName').value = contact.name;
+                document.getElementById('motacPosition').value = contact.position || '';
+                document.getElementById('motacDivision').value = contact.division || '';
+                document.getElementById('motacPhone').value = contact.phone || '';
+                document.getElementById('motacEmail').value = contact.email || '';
+                document.getElementById('motacNotes').value = contact.notes || '';
+            } else {
+                document.getElementById('motacForm').reset();
+                document.getElementById('motacId').value = '';
+            }
+        }
+
+        function closeMotacModal() {
+            document.getElementById('motacModal').classList.add('hidden');
+            document.getElementById('motacModal').classList.remove('flex');
+        }
+
+        document.getElementById('motacForm').onsubmit = function(e) {
+            e.preventDefault();
+            const id = document.getElementById('motacId').value;
+            const contact = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('motacName').value,
+                position: document.getElementById('motacPosition').value,
+                division: document.getElementById('motacDivision').value,
+                phone: document.getElementById('motacPhone').value,
+                email: document.getElementById('motacEmail').value,
+                notes: document.getElementById('motacNotes').value
+            };
+            if (id) {
+                const idx = motacContacts.findIndex(c => c.id === parseInt(id));
+                motacContacts[idx] = contact;
+            } else {
+                motacContacts.push(contact);
+            }
+            saveData();
+            closeMotacModal();
+        };
+
+        function editMotac(id) {
+            const contact = motacContacts.find(c => c.id === id);
+            openMotacModal(contact);
+        }
+
+        function deleteMotac(id) {
+            if (confirm('Delete this contact?')) {
+                motacContacts = motacContacts.filter(c => c.id !== id);
+                saveData();
+            }
+        }
+
+        // Activity
+        function openActivityModal() {
+            document.getElementById('activityModal').classList.remove('hidden');
+            document.getElementById('activityModal').classList.add('flex');
+            document.getElementById('activityForm').reset();
+        }
+
+        function closeActivityModal() {
+            document.getElementById('activityModal').classList.add('hidden');
+            document.getElementById('activityModal').classList.remove('flex');
+        }
+
+        document.getElementById('activityForm').onsubmit = function(e) {
+            e.preventDefault();
+            activities.push({
+                id: Date.now(),
+                type: document.getElementById('activityType').value,
+                leadId: document.getElementById('activityLead').value,
+                desc: document.getElementById('activityDesc').value,
+                date: new Date().toISOString()
+            });
+            saveData();
+            closeActivityModal();
+        };
+
+        function deleteActivity(id) {
+            activities = activities.filter(a => a.id !== id);
+            saveData();
+        }
+
+        function logActivity(type, leadId, desc) {
+            activities.push({ id: Date.now(), type, leadId, desc, date: new Date().toISOString() });
+        }
+
+        // Drag & Drop
+        function allowDrop(ev) { ev.preventDefault(); }
+        function drag(ev, id) { ev.dataTransfer.setData('text/plain', id); }
+        function drop(ev, stage) {
+            ev.preventDefault();
+            const id = parseInt(ev.dataTransfer.getData('text/plain'));
+            const lead = leads.find(l => l.id === id);
+            if (lead && lead.stage !== stage) {
+                const oldStage = lead.stage;
+                lead.stage = stage;
+                logActivity('note', id, `Moved from ${oldStage} to ${stage}`);
+                saveData();
+            }
+        }
+
+        // Utils
+        function formatCurrency(val) {
+            if (!val) return 'RM 0';
+            return 'RM ' + formatNumber(val);
+        }
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(0) + 'K';
+            return num.toLocaleString();
+        }
+
+        // Init
+        renderAll();
+    </script>
+</body>
+</html>
